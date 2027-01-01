@@ -303,6 +303,12 @@ INCLUDES = \
 # --- Optimization ------------------------------------------------------------
 OPT ?= -O2
 
+# Optional Axis0 performance logger. Reserves 44,000 bytes for 550 ms at 8 kHz.
+# Enable with make PERF8=1 after make clean.
+ifeq ($(PERF8),1)
+DEFS += -DPERF8=1
+endif
+
 # --- Flags -------------------------------------------------------------------
 COMMON_FLAGS = $(MCU) $(DEFS) $(INCLUDES) $(OPT) \
                -Wall -fdata-sections -ffunction-sections -g -gdwarf-2 \
