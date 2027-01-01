@@ -276,6 +276,12 @@ C_SOURCES   = $(C_SOURCES_LOCAL) $(C_SOURCES_HAL) $(C_SOURCES_USBLIB) $(C_SOURCE
 CPP_SOURCES = $(CPP_SOURCES_LOCAL) $(CPP_SOURCES_MC) $(CPP_SOURCES_DRV) $(CPP_SOURCES_FIBRE)
 ASM_SOURCES = $(ASM_SOURCES_LOCAL) $(ASM_SOURCES_BOARD)
 
+# Experimental MKS XDrive Mini brake PWM synchronization at 8 kHz.
+# Enable with make MKS_TIM2_SYNC=1 after make clean.
+ifeq ($(MKS_TIM2_SYNC),1)
+DEFS += -DMKS_TIM2_SYNC=1
+endif
+
 # --- Include dirs ------------------------------------------------------------
 INCLUDES = \
   -Iinc \

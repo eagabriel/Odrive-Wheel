@@ -395,10 +395,25 @@ void start_timers() {
         *     90° phase shift.
         *  2. Each TIM13 reload coincides with a TIM1 lower update event.
         */
+#ifdef MKS_TIM2_SYNC
+        // One TIM2 carrier per current loop. At zero brake request put
+        // the TIM2 apex between the TIM1 measurement and offset triggers.
+        // Keep CH3/CH4 disabled until the existing guarded PWM startup.
+        static_assert(TIM_1_8_CLOCK_HZ == 2 * TIM_APB1_CLOCK_HZ);
+        static_assert(2 * TIM_APB1_PERIOD_CLOCKS == TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1));
+        static_assert(TIM_APB1_PERIOD_CLOCKS / 20 > TIM_APB1_DEADTIME_CLOCKS);
+        constexpr size_t brake_start = TIM1_INIT_COUNT / 2 + TIM_APB1_PERIOD_CLOCKS / 2;
+        static_assert(brake_start < TIM_APB1_PERIOD_CLOCKS);
+        Stm32Timer::start_synchronously<4>(
+            {&htim1, &htim8, &htim13, &htim2},
+            {TIM1_INIT_COUNT, 0, TIM1_INIT_COUNT / 2, brake_start}
+        );
+#else
         Stm32Timer::start_synchronously<3>(
             {&htim1, &htim8, &htim13},
             {TIM1_INIT_COUNT, 0, TIM1_INIT_COUNT / 2 /* TIM13 is on a clock that's only have as fast as TIM1 */}
         );
+#endif
 
         hadc1.Instance->CR2 |= (ADC_EXTERNALTRIGINJECCONVEDGE_RISING);
         hadc2.Instance->CR2 |= (ADC_EXTERNALTRIGCONVEDGE_RISING | ADC_EXTERNALTRIGINJECCONVEDGE_RISING);
