@@ -445,6 +445,13 @@ bool Axis::run_idle_loop() {
     mechanical_brake_.engage();
     set_step_dir_active(config_.enable_step_dir && config_.step_dir_always_on);
     while (requested_state_ == AXIS_STATE_UNDEFINED) {
+#ifdef MKS_SINGLE_AXIS
+        // Axis1 still has a state machine, but no physical gate driver.
+        if (axis_num_ == 1) {
+            osDelay(1);
+            continue;
+        }
+#endif
         motor_.setup();
         osDelay(1);
     }

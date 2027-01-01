@@ -107,6 +107,12 @@ DEFS = -DSTM32F405xx \
        -D__weak=__attribute__\(\(weak\)\) \
        -D__packed=__attribute__\(\(__packed__\)\)
 
+# Skip idle retries on the unpopulated Axis1 driver only on single-axis hardware.
+# Enable with make MKS_SINGLE_AXIS=1 after make clean.
+ifeq ($(MKS_SINGLE_AXIS),1)
+DEFS += -DMKS_SINGLE_AXIS=1
+endif
+
 # --- Sources: locais (patches MKS XDrive Mini) -------------------------------
 # Usamos o board.cpp upstream direto — motors[1] ficam em memoria valida
 # pois AXIS_COUNT=2 (default stock). MKS main.cpp patch opcional esta em
