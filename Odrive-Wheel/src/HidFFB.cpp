@@ -503,12 +503,19 @@ void HidFFB::set_condition(FFB_SetCondition_Data_t *cond){
 //	}
 }
 
+#ifdef PERF8
+extern "C" void perf8_effect(unsigned, int);
+#endif
 void HidFFB::set_effect_operation(FFB_EffOp_Data_t* report){
 	if(report->effectBlockIndex == 0 || report->effectBlockIndex > effects.size()){
 		return; // Invalid ID
 	}
 	// Start or stop effect
 	uint8_t id = report->effectBlockIndex-1;
+#ifdef PERF8
+	if(id==0 && effects[id].type==FFB_EFFECT_CONSTANT)
+		perf8_effect(report->state,effects[id].magnitude);
+#endif
 	if(report->state == 3){
 		effects[id].state = 0; //Stop
 		effects[id].startDelayPending = false;

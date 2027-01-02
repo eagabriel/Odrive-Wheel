@@ -11531,6 +11531,14 @@ function buildPerfTestHTML() {
         <button id="pt-btn-repeat" style="display:none" data-i18n="pt.btn_repeat">🔄 Repetir teste</button>
         <button id="pt-btn-export" style="display:none" data-i18n="pt.btn_export">📊 Exportar CSV</button>
       </div>
+      <details style="margin:12px 0">
+        <summary>Optional 8 kHz capture (requires PERF8 firmware)</summary>
+        <p>Connect over serial, arm the logger, run the normal test, then save the CSV before rebooting.
+          Arming clears the previous capture. The graphs still use HID data.</p>
+        <button type="button" id="p8-arm">Arm logger</button>
+        <button type="button" id="p8-save">Save 8 kHz CSV</button>
+        <div id="p8-status" role="status" style="margin-top:8px">550 ms · 4,400 samples · Axis0</div>
+      </details>
       <div class="pt-phase-label" id="pt-phase-label" data-i18n="pt.phase_idle" style="margin-top:8px">Pronto</div>
     </div>
 
@@ -11818,7 +11826,60 @@ function buildPerfTestHTML() {
   `;
 }
 
+function wirePerf8(){
+ const el=id=>document.getElementById('p8-'+id);
+ const arm=el('arm'),save=el('save'),status=el('status');
+ if(!arm || !save || !status)return;
+ let generation=null,busy=false;
+ async function ask(tail) {
+   const cmd='sys.perf8'+tail;
+   const line=await sendCmd(cmd,true);
+   const prefix='['+cmd+'|';
+   if(!line || !line.startsWith(prefix) || !line.endsWith(']'))throw Error('Unexpected reply. Stop auto-polling and retry.');
+   return line.slice(prefix.length,-1);
+ }
+ async function info(op){
+   const reply=await ask(op);
+   if(!/^P8,\d+,[0-4],\d+,\d+$/.test(reply)) throw Error('Check the serial connection and PERF8 firmware.');
+   return reply.split(',').slice(1).map(Number);
+ }
+ async function action(isArm){
+   if(busy)return;
+   if(ptRunning){status.textContent='Wait for the test to finish.';return}
+   if(!writer){status.textContent='Connect over serial first.';return}
+   busy=true; arm.disabled=save.disabled=true;
+   try{
+     const [id,mode,count,stop]=await info(isArm?'!':'?');
+     if(isArm && mode===1){generation=id;status.textContent='Armed. Start the normal test to record 550 ms from launch.';return}
+     if(isArm||mode!==3||count!==4400)throw Error(['Arm the logger first.','Waiting for launch.','Recording. Try again shortly.','Unexpected sample count.','Capture aborted due to a timing gap.'][mode]);
+     if(generation!==null && id!==generation)throw Error('Capture ID changed. Reconnect before saving.');
+     const rows=['sample,t_ms,rpm,vel_turns_s,iq_A,torque_output_Nm,cf_stop_seen'];
+     for(let i=0;i<count;i+=5){
+       if(ptRunning) throw Error('Retry after the test finishes.');
+       if(i%100===0)status.textContent='Reading samples · '+i+' / '+count;
+       const hex=await ask('='+i);
+       if(!/^[0-9a-f]{100}$/.test(hex))throw Error('Invalid block '+i+' · Retry the download.');
+       const d=new DataView(Uint8Array.from(hex.match(/../g),x=>parseInt(x,16)).buffer);
+       for(let n=0;n<5;n++){
+         const j=i+n,r=n*10,v=d.getFloat32(r,true),q=d.getFloat32(r+4,true),m=d.getInt16(r+8,true);
+         rows.push([j,(j/8).toFixed(3),Number.isFinite(v)?(v*60).toFixed(7):'',Number.isFinite(v)?v:'',Number.isFinite(q)?q:'',m===-32768?'':m/1000,stop&&j>=stop?1:0].join(','));
+       }
+     }
+     const last=await info('?');
+     if(last.join()!==[id,mode,count,stop].join())throw Error('Capture changed during download.');
+     const link=document.createElement('a');
+     link.href=URL.createObjectURL(new Blob([rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+     link.download='wheel-8k-'+new Date().toISOString().replace(/[:.]/g,'-')+'.csv';
+     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+     status.textContent='Saved 4,400 samples · '+(stop?'CF stop at '+(stop/8)+' ms':'No CF stop in 550 ms')+' · Arm again for another test.';
+   }catch(e){status.textContent='8 kHz · '+e.message}
+   finally{busy=false;arm.disabled=save.disabled=false}
+ }
+ arm.onclick=()=>action(true); save.onclick=()=>action(false);
+}
+
 function wirePerfTestTab() {
+  wirePerf8();
   if (!document.getElementById('pt-hid-status')) return;
   if (!('hid' in navigator)) {
     const txt = document.getElementById('pt-hid-status-text');

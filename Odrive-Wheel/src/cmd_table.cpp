@@ -1046,6 +1046,9 @@ const CmdClassMeta cmdclasses[] = {
 };
 const size_t cmdclasses_size = sizeof(cmdclasses) / sizeof(cmdclasses[0]);
 
+#ifdef PERF8
+int perf8_cmd(uint8_t,CmdType,const char*,char*,size_t);
+#endif
 const CmdEntry cmdtable[] = {
     // Handshake do OpenFFBoard Configurator
     { "main",  "id",           h_main_id },
@@ -1166,6 +1169,9 @@ const CmdEntry cmdtable[] = {
     { "sys",   "reboot",       h_sys_reboot },        // reset chip
     { "sys",   "uptime",       h_sys_uptime },
     { "sys",   "ping",         h_sys_ping },
+#ifdef PERF8
+    { "sys",   "perf8",        perf8_cmd },
+#endif
     { "sys",   "encraw",       h_sys_encraw },        // Encoder SPI debug counters
     { "sys",   "magnet",       h_sys_magnet },        // AS5047 DIAAGC (magnet status)
     { "sys",   "mtread",       h_sys_mtread },        // MT6835 lê registro (sys.mtread=<addr>)

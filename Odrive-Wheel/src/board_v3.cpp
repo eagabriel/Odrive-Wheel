@@ -381,6 +381,10 @@ bool board_init() {
     return true;
 }
 
+#ifdef PERF8
+#include "perf8.hpp"
+#endif
+
 void start_timers() {
     CRITICAL_SECTION() {
         // Temporarily disable ADC triggers so they don't trigger as a side
@@ -580,6 +584,10 @@ void ControlLoop_IRQHandler(void) {
 
     motors[0].pwm_update_cb(timestamp + 3 * TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1) - TIM1_INIT_COUNT);
     motors[1].pwm_update_cb(timestamp + 3 * TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1));
+
+#ifdef PERF8
+    perf8::sample(timestamp);
+#endif
 
     // If we did everything right, the TIM8 update handler should have been
     // called exactly once between the start of this function and now.
