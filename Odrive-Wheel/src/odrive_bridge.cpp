@@ -51,10 +51,9 @@ extern "C" void odrive_bridge_start_enc_thread(void) {
     enc_spi_sem = osSemaphoreCreate(osSemaphore(encSpiSem), 1);
     osSemaphoreWait(enc_spi_sem, 0);   // começa vazio; 1º kick vem do control loop
 
-    // AboveNormal (USB/tusb é Normal): leitura dura ~5-9 µs a cada 125 µs
-    // (~6% CPU) — curta demais pra estrangular USB, e a prioridade garante
-    // que rode logo após o kick em vez de esperar o round-robin do tick.
-    osThreadDef(encSpiThread, enc_spi_thread, osPriorityAboveNormal, 0, 1024 / sizeof(StackType_t));
+    // Service each 125 us kick ahead of the 1 kHz FFB worker. The binary
+    // semaphore coalesces kicks when the MT6835 reader falls behind.
+    osThreadDef(encSpiThread, enc_spi_thread, osPriorityHigh, 0, 1024 / sizeof(StackType_t));
     osThreadCreate(osThread(encSpiThread), NULL);
 }
 

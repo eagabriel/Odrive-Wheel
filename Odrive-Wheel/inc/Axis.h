@@ -27,6 +27,9 @@ public:
     virtual void setEffectTorque(int32_t torque) = 0;
     virtual void calculateAxisEffects(bool ffb_on) = 0;
     virtual metric_t *getMetrics() = 0;
+
+    // Maps native encoder coordinates to the position reported to the game.
+    virtual float getAxisPolarity() const { return 1.0f; }
 };
 
 #endif

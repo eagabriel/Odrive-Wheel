@@ -227,25 +227,31 @@ extern "C" void OTG_FS_IRQHandler(void) {
 
 // ---- TinyUSB device callbacks — translate to ODrive events ---------------
 
+extern "C" void ffb_on_usb_mount(void);
+extern "C" void ffb_on_usb_unmount(void);
+
 extern "C" void tud_mount_cb(void) {
     osMessagePut(usb_event_queue, 1, 0);  // connected
+    ffb_on_usb_mount();
 }
 
 extern "C" void tud_umount_cb(void) {
     osMessagePut(usb_event_queue, 2, 0);  // disconnected
     // Failsafe FFB: zera torque imediato pra evitar volante puxando sozinho
     // se game travou ou USB foi removido durante FFB ativo.
-    extern void ffb_on_usb_unmount(void);
     ffb_on_usb_unmount();
 }
 
 extern "C" void tud_suspend_cb(bool remote_wakeup_en) {
     (void)remote_wakeup_en;
     osMessagePut(usb_event_queue, 2, 0);
+    // On boards without VBUS sensing, cable removal can arrive as suspend.
+    ffb_on_usb_unmount();
 }
 
 extern "C" void tud_resume_cb(void) {
     osMessagePut(usb_event_queue, 1, 0);
+    ffb_on_usb_mount();
 }
 
 // Fires when host drains the CDC IN FIFO — ODrive's "CDC TX done" event.

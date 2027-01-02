@@ -70,7 +70,11 @@
 #define TIM_1_8_PERIOD_CLOCKS 3500
 #define TIM_1_8_DEADTIME_CLOCKS 20
 #define TIM_APB1_CLOCK_HZ 84000000
+#ifdef MKS_TIM2_SYNC
+#define TIM_APB1_PERIOD_CLOCKS 5250 // TIM2 center-aligned: 84 MHz / (2 * 5250) = 8 kHz
+#else
 #define TIM_APB1_PERIOD_CLOCKS 4096
+#endif
 #define TIM_APB1_DEADTIME_CLOCKS 40
 #define TIM_1_8_RCR 2   // 8 kHz (défaut prouvé sûr — 84e021a). 1 = 12 kHz causait TIMER_UPDATE_MISSED, 0 = 24 kHz
 

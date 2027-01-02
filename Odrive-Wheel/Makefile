@@ -107,6 +107,12 @@ DEFS = -DSTM32F405xx \
        -D__weak=__attribute__\(\(weak\)\) \
        -D__packed=__attribute__\(\(__packed__\)\)
 
+# Skip idle retries on the unpopulated Axis1 driver only on single-axis hardware.
+# Enable with make MKS_SINGLE_AXIS=1 after make clean.
+ifeq ($(MKS_SINGLE_AXIS),1)
+DEFS += -DMKS_SINGLE_AXIS=1
+endif
+
 # --- Sources: locais (patches MKS XDrive Mini) -------------------------------
 # Usamos o board.cpp upstream direto — motors[1] ficam em memoria valida
 # pois AXIS_COUNT=2 (default stock). MKS main.cpp patch opcional esta em
@@ -275,6 +281,12 @@ C_SOURCES   = $(C_SOURCES_LOCAL) $(C_SOURCES_HAL) $(C_SOURCES_USBLIB) $(C_SOURCE
               $(C_SOURCES_BOARD) $(C_SOURCES_AUTOGEN) $(C_SOURCES_MC) $(C_SOURCES_DRV)
 CPP_SOURCES = $(CPP_SOURCES_LOCAL) $(CPP_SOURCES_MC) $(CPP_SOURCES_DRV) $(CPP_SOURCES_FIBRE)
 ASM_SOURCES = $(ASM_SOURCES_LOCAL) $(ASM_SOURCES_BOARD)
+
+# Experimental MKS XDrive Mini brake PWM synchronization at 8 kHz.
+# Enable with make MKS_TIM2_SYNC=1 after make clean.
+ifeq ($(MKS_TIM2_SYNC),1)
+DEFS += -DMKS_TIM2_SYNC=1
+endif
 
 # --- Include dirs ------------------------------------------------------------
 INCLUDES = \

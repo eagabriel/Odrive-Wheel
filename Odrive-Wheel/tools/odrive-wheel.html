@@ -1750,7 +1750,7 @@
   <div class="header-actions">
     <!-- Sponsor / BuyMeACoffee links (à esquerda do Connect) -->
     <span class="tool-version" title="HTML tool version"
-          style="font-size:11px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;letter-spacing:0.5px;margin-right:2px;white-space:nowrap">V0.34</span>
+          style="font-size:11px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;letter-spacing:0.5px;margin-right:2px;white-space:nowrap">V0.35</span>
     <!-- PIX (Brazil): abre modal com QR code pre-gerado inline (offline).
          Cor #32BCAD do branding oficial do PIX. -->
     <button id="btn-pix-open" type="button"
@@ -2421,7 +2421,7 @@ const I18N = {
     'eq.toast_no_serial':       'sem serial — abra Conectar primeiro',
     // Overlay tab (PT)
     'ovl.title':              'Overlay de telemetria do volante',
-    'ovl.subtitle':            'Abre uma janela "always-on-top" via Document Picture-in-Picture com dois gráficos vivos: barramento DC (vbus/ibus/Iq/I-brake) e dinâmica do volante (torque + posição). Dados vêm direto do HID a 1 kHz nativo — pode rodar em paralelo com o iRacing (ou qualquer jogo) sem disputar nada.',
+    'ovl.subtitle':            'Abre uma janela "always-on-top" via Document Picture-in-Picture com gráficos de barramento DC, dinâmica do volante, eixos GPIO e espectro (FFT). Dados vêm direto do HID a 1 kHz nativo — pode rodar em paralelo com o iRacing (ou qualquer jogo) sem disputar nada.',
     'ovl.requirements':        'Requisitos: Chrome/Edge ≥ 116 (Document Picture-in-Picture API). Conexão HID com a placa (auto-reusa a do FFB Force Test ou Performance Test se já estiver aberta).',
     'ovl.config_title':        'Aquisição',
     'ovl.acq_hint':            'Dados vêm direto do HID inputreport a 1 kHz nativo — sem polling serial, sem brigar com o jogo.',
@@ -2433,6 +2433,15 @@ const I18N = {
     'ovl.panels_hint':         'Desligue o painel que não interessa pra dar todo o espaço pro outro.',
     'ovl.enable_bus':          'Mostrar gráfico de barramento DC (vbus / ibus / Iq / I-brake)',
     'ovl.enable_whl':          'Mostrar gráfico do volante (torque + posição)',
+    'ovl.enable_gpio':         'Mostrar gráfico dos eixos GPIO (0–100%)',
+    'ovl.gpio_title':          'Eixos GPIO',
+    'ovl.gpio_hint':           'Valores enviados ao jogo, com calibração, inversão e filtro aplicados. Selecione os canais. Atualize o mapeamento após alterar a configuração dos GPIOs.',
+    'ovl.gpio_refresh':        'Atualizar mapeamento GPIO',
+    'ovl.gpio_unknown':        'Mapeamento indisponível: conecte a serial e atualize. Exibindo os canais HID.',
+    'ovl.gpio_known':          'Mapeamento lido da placa. Apenas GPIOs em modo Axis são exibidos.',
+    'ovl.gpio_loading':        'Lendo mapeamento GPIO…',
+    'ovl.gpio_empty':          'Nenhum eixo GPIO selecionado ou configurado.',
+    'ovl.now':                 'agora',
     'ovl.enable_fft':          'Mostrar gráfico de espectro (FFT τ_cmd vs Iq @ 1 kHz)',
     'ovl.fft_hint':            'Espectro contínuo do que o jogo está pedindo (τ_cmd) vs o que o motor entrega (Iq). Compartilha engine com a aba Performance Test — habilitar aqui inicia automaticamente o cálculo FFT enquanto você joga.',
     'ovl.series_title':        'Séries do gráfico de barramento',
@@ -3524,7 +3533,7 @@ const I18N = {
     'pt.chart_time':            't (ms)',
     // Overlay tab (EN)
     'ovl.title':              'Wheel telemetry overlay',
-    'ovl.subtitle':            'Opens an always-on-top window via the Document Picture-in-Picture API with two live charts: DC bus (vbus/ibus/Iq/I-brake) and wheel dynamics (torque + position). Data comes straight from HID at native 1 kHz — runs in parallel with iRacing (or any game) without contending for the link.',
+    'ovl.subtitle':            'Opens an always-on-top window via the Document Picture-in-Picture API with charts for the DC bus, wheel dynamics, GPIO axes and spectrum (FFT). Data comes straight from HID at native 1 kHz — runs in parallel with iRacing (or any game) without contending for the link.',
     'ovl.requirements':        'Requirements: Chrome/Edge ≥ 116 (Document Picture-in-Picture API). HID connection to the board (auto-reuses the one from FFB Force Test or Performance Test if already open).',
     'ovl.config_title':        'Acquisition',
     'ovl.acq_hint':            'Data comes straight from the HID input report at native 1 kHz — no serial polling, no contention with the game.',
@@ -3536,6 +3545,15 @@ const I18N = {
     'ovl.panels_hint':         'Turn off the panel you do not need to give all the space to the other.',
     'ovl.enable_bus':          'Show DC bus chart (vbus / ibus / Iq / I-brake)',
     'ovl.enable_whl':          'Show wheel chart (torque + position)',
+    'ovl.enable_gpio':         'Show GPIO axes chart (0–100%)',
+    'ovl.gpio_title':          'GPIO axes',
+    'ovl.gpio_hint':           'Values sent to the game, with calibration, inversion and filtering applied. Select channels. Refresh the mapping after changing the GPIO configuration.',
+    'ovl.gpio_refresh':        'Refresh GPIO mapping',
+    'ovl.gpio_unknown':        'Mapping unavailable: connect serial and refresh. Showing HID channels.',
+    'ovl.gpio_known':          'Mapping read from the board. Only GPIOs in Axis mode are shown.',
+    'ovl.gpio_loading':        'Reading GPIO mapping…',
+    'ovl.gpio_empty':          'No GPIO axes selected or configured.',
+    'ovl.now':                 'now',
     'ovl.enable_fft':          'Show spectrum chart (FFT τ_cmd vs Iq @ 1 kHz)',
     'ovl.fft_hint':            'Continuous spectrum of what the game is demanding (τ_cmd) vs what the motor delivers (Iq). Shares the engine with the Performance Test tab — enabling here automatically starts the FFT computation while you play.',
     'ovl.series_title':        'DC bus chart series',
@@ -8586,9 +8604,13 @@ const overlayState = {
   //   sentinel; se o firmware é antigo (report < 32 bytes) buffers ficam vazios.
   bus:  { vbus: [], ibus: [], iq: [], ibr: [], ft: [], mt: [] },
   whl:  { trq:  [], pos:  [] },
+  gpio: { rx: [], ry: [], rz: [], slider: [] },
+  gpioMapping: null, // null = unknown; [] = confirmed no axes
+  gpioMappingBusy: false,
   // Canvas refs dentro do PiP (re-bound em cada open)
   cvBus: null,
   cvWhl: null,
+  cvGpio: null,
   // Range do encoder em graus — usado pra converter pos raw (int16 ±32767)
   // pra ângulo do volante. Atualizado no open via readProp se disponível,
   // senão fica em fallback 900°.
@@ -8634,6 +8656,8 @@ function _ovlApplyPanelVisibility() {
   const pBus = doc.getElementById('pip-panel-bus');
   const pWhl = doc.getElementById('pip-panel-whl');
   const pFft = doc.getElementById('pip-panel-fft');
+  const pGpio = doc.getElementById('pip-panel-gpio');
+  if (pGpio) pGpio.classList.toggle('hidden', !(document.getElementById('ovl-enable-gpio')?.checked ?? false));
   if (pBus) pBus.classList.toggle('hidden', !showBus);
   if (pWhl) pWhl.classList.toggle('hidden', !showWhl);
   if (pFft) pFft.classList.toggle('hidden', !showFft);
@@ -8683,12 +8707,132 @@ function ovlPush(group, key, val) {
 function _ovlMin(arr) { return arr.length === 0 ? 0 : arr.reduce((a, b) => Math.min(a, b), arr[0]); }
 function _ovlMax(arr) { return arr.length === 0 ? 0 : arr.reduce((a, b) => Math.max(a, b), arr[0]); }
 
+const _OVL_GPIO_AXES = [
+  { key: 'rx', label: 'RX', offset: 14, color: '#4fc3f7' },
+  { key: 'ry', label: 'RY', offset: 16, color: '#ffa726' },
+  { key: 'rz', label: 'RZ', offset: 18, color: '#66bb6a' },
+  { key: 'slider', label: 'Slider', offset: 22, color: '#ce93d8' },
+];
+
+function _ovlGpioPercent(raw) {
+  return Math.max(0, Math.min(100, (raw + 32767) * 100 / 65534));
+}
+
+function _ovlGpioLabel(index) {
+  const pins = overlayState.gpioMapping?.filter(m => m.index === index).map(m => m.pin);
+  return pins?.length ? 'GPIO ' + pins.join('/') + ' → ' + _OVL_GPIO_AXES[index].label : _OVL_GPIO_AXES[index].label;
+}
+
+function _ovlSyncGpioControls() {
+  _OVL_GPIO_AXES.forEach((axis, index) => {
+    const cb = document.getElementById('ovl-gpio-' + axis.key);
+    if (cb) cb.disabled = overlayState.gpioMapping !== null && !overlayState.gpioMapping.some(m => m.index === index);
+    const label = document.getElementById('ovl-gpio-label-' + axis.key);
+    if (label) label.textContent = _ovlGpioLabel(index);
+  });
+  const status = document.getElementById('ovl-gpio-status');
+  if (status) {
+    const key = overlayState.gpioMappingBusy ? 'ovl.gpio_loading' : overlayState.gpioMapping === null ? 'ovl.gpio_unknown' : 'ovl.gpio_known';
+    status.dataset.i18n = key;
+    status.textContent = t(key);
+  }
+  const refresh = document.getElementById('ovl-gpio-refresh');
+  if (refresh) refresh.disabled = overlayState.gpioMappingBusy;
+}
+
+async function _ovlRefreshGpioMapping() {
+  if (overlayState.gpioMappingBusy) return;
+  overlayState.gpioMappingBusy = true;
+  overlayState.gpioMapping = null;
+  _ovlSyncGpioControls();
+  try {
+    if (!writer) return;
+    const mapping = [];
+    // Read sequentially through the existing serial queue, only on request.
+    for (const pin of [1, 2, 3, 4]) {
+      const mode = await readPropOffb('gpio.' + pin + '.mode');
+      if (!writer || mode == null || !/^[0-3]$/.test(String(mode).trim())) return;
+      if (Number(mode) !== 2) continue;
+      const index = await readPropOffb('gpio.' + pin + '.idx');
+      if (!writer || index == null || !/^[0-3]$/.test(String(index).trim())) return;
+      mapping.push({ pin, index: Number(index) });
+    }
+    overlayState.gpioMapping = mapping;
+    // A remapped axis must not inherit history from its previous source.
+    overlayState.gpio = { rx: [], ry: [], rz: [], slider: [] };
+  } catch (e) {
+    overlayState.gpioMapping = null;
+  } finally {
+    overlayState.gpioMappingBusy = false;
+    _ovlSyncGpioControls();
+    drawOvlGpioChart();
+  }
+}
+
+function drawOvlGpioChart() {
+  const cv = overlayState.cvGpio;
+  if (!cv || cv.clientWidth <= 0 || cv.clientHeight <= 0) return;
+  const dpr = overlayState.pipWin?.devicePixelRatio || window.devicePixelRatio || 1;
+  const width = cv.clientWidth, height = cv.clientHeight;
+  if (cv.width !== Math.round(width * dpr)) cv.width = Math.round(width * dpr);
+  if (cv.height !== Math.round(height * dpr)) cv.height = Math.round(height * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const axes = _OVL_GPIO_AXES.filter((axis, index) =>
+    (document.getElementById('ovl-gpio-' + axis.key)?.checked ?? true) &&
+    (overlayState.gpioMapping === null || overlayState.gpioMapping.some(m => m.index === index)));
+  // Wrap the legend into two columns on the compact PiP window.
+  const cols = width >= 440 ? 2 : 1;
+  const top = 12 + Math.ceil(axes.length / cols) * 16;
+  const left = 46, w = width - left - 12, h = height - top - 24;
+  const th = _ovlThemeColors();
+  ctx.font = '11px monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  axes.forEach((axis, i) => {
+    const arr = overlayState.gpio[axis.key];
+    ctx.fillStyle = axis.color;
+    const value = arr.length ? arr[arr.length - 1].toFixed(1) + '%' : '—';
+    ctx.fillText(_ovlGpioLabel(_OVL_GPIO_AXES.indexOf(axis)) + ' ' + value,
+      8 + (i % cols) * width / cols, 12 + Math.floor(i / cols) * 16, width / cols - 12);
+  });
+  if (w <= 0 || h <= 0) return;
+  for (let i = 0; i <= 4; i++) {
+    const y = top + h * i / 4;
+    ctx.strokeStyle = th.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + w, y); ctx.stroke();
+    ctx.fillStyle = th.fgMuted; ctx.textAlign = 'right';
+    ctx.fillText((100 - i * 25) + '%', left - 5, y);
+  }
+  ctx.textAlign = 'left';
+  ctx.fillText('-' + overlayState.windowSec + 's', left, top + h + 14);
+  ctx.textAlign = 'right';
+  ctx.fillText(t('ovl.now'), left + w, top + h + 14);
+  if (!axes.length) {
+    ctx.textAlign = 'center'; ctx.fillStyle = th.fgMuted;
+    ctx.fillText(t('ovl.gpio_empty'), left + w / 2, top + h / 2, w);
+  }
+  for (const axis of axes) {
+    const arr = overlayState.gpio[axis.key];
+    ctx.strokeStyle = axis.color; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i < arr.length; i++) {
+      const x = left + w - (arr.length - 1 - i) * w / (ovlMaxSamples() - 1);
+      const y = top + h * (1 - arr[i] / 100);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+}
+
 function buildOverlayHTML() {
   return `
     <div class="debug-section">
       <h3 data-i18n="ovl.title">Overlay de telemetria do volante</h3>
       <p style="color:var(--muted);font-size:14px;margin:0 0 10px;line-height:1.5"
-         data-i18n="ovl.subtitle">Abre uma janela "always-on-top" via Document Picture-in-Picture com dois gráficos vivos: barramento DC (vbus/ibus/Iq/I-brake) e dinâmica do volante (torque + posição). Útil pra monitorar a placa enquanto o iRacing (ou qualquer jogo) roda em fullscreen.</p>
+         data-i18n="ovl.subtitle">Abre uma janela "always-on-top" via Document Picture-in-Picture com gráficos de barramento DC, dinâmica do volante, eixos GPIO e espectro (FFT). Útil pra monitorar a placa enquanto o iRacing (ou qualquer jogo) roda em fullscreen.</p>
       <p style="color:var(--muted);font-size:13px;margin:0 0 10px"
          data-i18n="ovl.requirements">Requisitos: Chrome/Edge ≥ 116 (Document Picture-in-Picture API). Conexão serial com a placa precisa estar aberta.</p>
       <p style="color:#ffa726;font-size:13px;margin:0 0 6px"
@@ -8724,6 +8868,10 @@ function buildOverlayHTML() {
           <span data-i18n="ovl.enable_whl">Mostrar gráfico do volante (torque + posição)</span>
         </label>
         <label style="cursor:pointer;display:flex;align-items:flex-start;gap:8px">
+          <input type="checkbox" id="ovl-enable-gpio">
+          <span data-i18n="ovl.enable_gpio">Mostrar gráfico dos eixos GPIO (0–100%)</span>
+        </label>
+        <label style="cursor:pointer;display:flex;align-items:flex-start;gap:8px">
           <input type="checkbox" id="ovl-enable-fft" style="margin-top:3px">
           <span style="display:flex;flex-direction:column;gap:2px">
             <span data-i18n="ovl.enable_fft">Mostrar gráfico de espectro (FFT τ_cmd vs Iq @ 1 kHz)</span>
@@ -8732,6 +8880,16 @@ function buildOverlayHTML() {
           </span>
         </label>
       </div>
+    </div>
+
+    <div class="debug-section">
+      <h3 data-i18n="ovl.gpio_title">Eixos GPIO</h3>
+      <p data-i18n="ovl.gpio_hint" style="color:var(--muted);font-size:13px">Valores enviados ao jogo, com calibração, inversão e filtro aplicados. Selecione os canais. Atualize o mapeamento após alterar a configuração dos GPIOs.</p>
+      <div style="display:flex;gap:16px;flex-wrap:wrap">
+        ${_OVL_GPIO_AXES.map(a => `<label style="color:${a.color};cursor:pointer"><input type="checkbox" id="ovl-gpio-${a.key}" checked> <span id="ovl-gpio-label-${a.key}">${a.label}</span></label>`).join('')}
+      </div>
+      <button type="button" id="ovl-gpio-refresh" data-i18n="ovl.gpio_refresh" style="margin-top:10px">Atualizar mapeamento GPIO</button>
+      <p id="ovl-gpio-status" role="status" data-i18n="ovl.gpio_unknown" style="color:var(--muted);font-size:12px">Mapeamento indisponível: conecte a serial e atualize. Exibindo os canais HID.</p>
     </div>
 
     <div class="debug-section">
@@ -9038,6 +9196,9 @@ function _ovlPipHTML() {
       </div>
       <div class="ovl-panel" id="pip-panel-whl">
         <canvas id="pip-whl-chart"></canvas>
+      </div>
+      <div class="ovl-panel hidden" id="pip-panel-gpio">
+        <canvas id="pip-gpio-chart"></canvas>
       </div>
       <div class="ovl-panel" id="pip-panel-fft">
         <canvas id="pip-fft-chart"></canvas>
@@ -9519,6 +9680,9 @@ function _ovlOnHidReport(event) {
   if (mtRaw !== -128) ovlPush('bus', 'mt', mtRaw);
   ovlPush('whl', 'trq',  torque);
   ovlPush('whl', 'pos',  posDeg);
+  for (const axis of _OVL_GPIO_AXES) {
+    ovlPush('gpio', axis.key, _ovlGpioPercent(event.data.getInt16(axis.offset, true)));
+  }
 }
 
 // Capture before chart pause/decimation. No serial reads and no DOM work at 1 kHz.
@@ -9733,6 +9897,7 @@ function _ovlStartDraw() {
   overlayState.drawTimer = setInterval(() => {
     drawOvlBusChart();
     drawOvlWhlChart();
+    drawOvlGpioChart();
     _ovlUpdateBadges();
     _ovlUpdateConnIndicator();
     _ovlUpdateErrors();
@@ -9755,6 +9920,7 @@ function _ovlApplyTheme(theme) {
   // Re-desenha pra que grid/eixos peguem as novas CSS vars
   drawOvlBusChart();
   drawOvlWhlChart();
+  drawOvlGpioChart();
 }
 
 function _ovlSetStatus(key, color) {
@@ -9856,6 +10022,10 @@ async function overlayOpenPiP() {
   // Re-bind canvas refs
   overlayState.cvBus = pip.document.getElementById('pip-bus-chart');
   overlayState.cvWhl = pip.document.getElementById('pip-whl-chart');
+  overlayState.cvGpio = pip.document.getElementById('pip-gpio-chart');
+  overlayState.gpioMapping = null;
+  _ovlSyncGpioControls();
+  if (document.getElementById('ovl-enable-gpio')?.checked) void _ovlRefreshGpioMapping();
 
   // Wire pause/play toggle. Sempre abre despausado — se o user tinha pausado
   // antes de fechar, botão volta pra ⏸ na reabertura (menos surpresa).
@@ -9886,6 +10056,7 @@ async function overlayOpenPiP() {
     overlayState.pipWin = null;
     overlayState.cvBus = null;
     overlayState.cvWhl = null;
+    overlayState.cvGpio = null;
     const openBtn = document.getElementById('btn-ovl-open');
     const closeBtn = document.getElementById('btn-ovl-close');
     if (openBtn) openBtn.style.display = '';
@@ -9897,6 +10068,7 @@ async function overlayOpenPiP() {
   pip.addEventListener('resize', () => {
     drawOvlBusChart();
     drawOvlWhlChart();
+    drawOvlGpioChart();
   });
 
   // UI feedback
@@ -9915,6 +10087,7 @@ async function overlayOpenPiP() {
   // o listener antes de renderizar τ/pos.
   overlayState.bus = { vbus: [], ibus: [], iq: [], ibr: [], ft: [], mt: [] };
   overlayState.whl = { trq:  [], pos:  [] };
+  overlayState.gpio = { rx: [], ry: [], rz: [], slider: [] };
   overlayState.brakePower.samples = [];
   overlayState.motorPower.samples = [];
   overlayState.clipOut.samples    = [];
@@ -9937,6 +10110,7 @@ async function overlayOpenPiP() {
   // Primeiro draw imediato (sem dados ainda mostra eixos vazios)
   drawOvlBusChart();
   drawOvlWhlChart();
+  drawOvlGpioChart();
 }
 
 function overlayClosePiP() {
@@ -10238,10 +10412,17 @@ function wireOverlayTab() {
     const cb = document.getElementById('ovl-show-' + k);
     if (cb && typeof saved['show_' + k] === 'boolean') cb.checked = saved['show_' + k];
   });
-  ['bus', 'whl', 'fft'].forEach(k => {
+  ['bus', 'whl', 'fft', 'gpio'].forEach(k => {
     const cb = document.getElementById('ovl-enable-' + k);
     if (cb && typeof saved['enable_' + k] === 'boolean') cb.checked = saved['enable_' + k];
   });
+  for (const axis of _OVL_GPIO_AXES) {
+    const cb = document.getElementById('ovl-gpio-' + axis.key);
+    if (cb && typeof saved['gpio_' + axis.key] === 'boolean') cb.checked = saved['gpio_' + axis.key];
+    cb?.addEventListener('change', () => { persist(); drawOvlGpioChart(); });
+  }
+  document.getElementById('ovl-gpio-refresh')?.addEventListener('click', () => { void _ovlRefreshGpioMapping(); });
+  _ovlSyncGpioControls();
   // Badges — default desligados
   const cbBP = document.getElementById('ovl-show-brake-power');
   if (cbBP && typeof saved.show_brake_power === 'boolean') cbBP.checked = saved.show_brake_power;
@@ -10296,6 +10477,8 @@ function wireOverlayTab() {
       show_ibr:   document.getElementById('ovl-show-ibr')?.checked,
       'show_fet-temp':   document.getElementById('ovl-show-fet-temp')?.checked,
       'show_motor-temp': document.getElementById('ovl-show-motor-temp')?.checked,
+      enable_gpio: document.getElementById('ovl-enable-gpio')?.checked,
+      ...Object.fromEntries(_OVL_GPIO_AXES.map(a => ['gpio_' + a.key, document.getElementById('ovl-gpio-' + a.key)?.checked])),
       enable_bus: document.getElementById('ovl-enable-bus')?.checked,
       enable_whl: document.getElementById('ovl-enable-whl')?.checked,
       show_brake_power: document.getElementById('ovl-show-brake-power')?.checked,
@@ -10330,15 +10513,17 @@ function wireOverlayTab() {
     });
   });
   // Liga/desliga painéis inteiros — atualiza visibilidade ao vivo no PiP
-  ['bus', 'whl'].forEach(k => {
+  ['bus', 'whl', 'gpio'].forEach(k => {
     const cb = document.getElementById('ovl-enable-' + k);
     if (cb) cb.addEventListener('change', () => {
       persist();
       if (overlayState.pipWin) {
+        if (k === 'gpio' && cb.checked) void _ovlRefreshGpioMapping();
         _ovlApplyPanelVisibility();
         requestAnimationFrame(() => {
           drawOvlBusChart();
           drawOvlWhlChart();
+          drawOvlGpioChart();
         });
       }
     });
@@ -10357,6 +10542,7 @@ function wireOverlayTab() {
     requestAnimationFrame(() => {
       drawOvlBusChart();
       drawOvlWhlChart();
+      drawOvlGpioChart();
     });
   });
 

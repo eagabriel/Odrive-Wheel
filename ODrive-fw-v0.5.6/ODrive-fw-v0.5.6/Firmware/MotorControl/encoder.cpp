@@ -293,12 +293,49 @@ void Encoder::set_circular_count(int32_t count, bool update_offset) {
 }
 
 bool Encoder::run_index_search() {
+    // Boot searches must terminate without a host, even if Z never arrives or
+    // the rotor is blocked. Do not change the saved/shared calibration lockin.
+    constexpr uint32_t search_timeout_ms = 5000;
+    constexpr int64_t search_travel_degrees = 400;
+    if (config_.cpr <= 0) {
+        set_error(ERROR_CPR_POLEPAIRS_MISMATCH);
+        return false;
+    }
     config_.use_index = true;
     index_found_ = false;
     set_idx_subscribe();
 
-    bool success = axis_->run_lockin_spin(axis_->config_.calibration_lockin, false);
-    return success;
+    const uint32_t start_tick = HAL_GetTick();
+    int32_t previous_count = shadow_count_;
+    int64_t travel_counts = 0;
+    const int64_t max_travel_counts =
+        (static_cast<int64_t>(config_.cpr) * search_travel_degrees + 359) / 360;
+    bool limit_reached = false;
+    Axis::LockinConfig_t lockin = axis_->config_.calibration_lockin;
+    lockin.finish_on_vel = false;
+    lockin.finish_on_distance = false;
+    lockin.finish_on_enc_idx = true;
+
+    const bool success = axis_->run_lockin_spin(lockin, false, [&](bool) {
+        const int32_t count = shadow_count_;
+        // Unsigned subtraction also handles wrap of the accumulated counter.
+        const int32_t delta = static_cast<int32_t>(
+            static_cast<uint32_t>(count) - static_cast<uint32_t>(previous_count));
+        previous_count = count;
+        // Count total travel, not net displacement: reversing cannot reset it.
+        travel_counts += delta >= 0 ? static_cast<int64_t>(delta)
+                                   : -static_cast<int64_t>(delta);
+        limit_reached = (HAL_GetTick() - start_tick >= search_timeout_ms)
+                     || (travel_counts >= max_travel_counts);
+        return !limit_reached;
+    });
+
+    if (limit_reached || (success && !index_found_)) {
+        set_error(ERROR_INDEX_NOT_FOUND_YET);
+    }
+    // run_lockin_spin disarms on exit (remain_armed=false). Returning false
+    // also stops the startup chain instead of advancing to closed loop.
+    return success && index_found_ && !limit_reached;
 }
 
 bool Encoder::run_direction_find() {

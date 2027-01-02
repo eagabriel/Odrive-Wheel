@@ -123,10 +123,13 @@
 #define ADR_MOTOR_FF_FLAGS      0x0275
 #define ADR_MOTOR_BEMF_HZ_X10   0x0276
 
-// 57 entradas: 4 system + 7 ffb + 12 axis (10 + 2 ZEROOFS) + 5 odrive
+// Master Gain keeps its original address and is copied during page transfers.
+#define ADR_FFB_MASTER_GAIN 0x04F0
+
+// 58 entradas: 4 system + 8 ffb + 12 axis (10 + 2 ZEROOFS) + 5 odrive
 //             + 15 gpio (5 pinos × 3 campos) + 1 vbus_divider + 2 axis_proc
 //             + 3 axis_eq + 2 motor_ff + 5 osc_guard
-#define NB_OF_VAR 57
+#define NB_OF_VAR 58
 extern const uint16_t VirtAddVarTab[NB_OF_VAR];
 
 #endif

@@ -91,6 +91,7 @@ Based on:
 - [OpenFFBoard](https://github.com/Ultrawipf/OpenFFBoard) (FFB stack: HidFFB + EffectsCalculator)
 
 Community contributions:
+- [@MSGMatjota](https://github.com/MSGMatjota) — MKS XDrive Mini and MT6835 timing investigation, hardware measurements, and firmware improvements in [#15](https://github.com/eagabriel/Odrive-Wheel/pull/15), [#16](https://github.com/eagabriel/Odrive-Wheel/pull/16), and [#17](https://github.com/eagabriel/Odrive-Wheel/pull/17).
 - [@aksc857-stack](https://github.com/aksc857-stack) — MT6835 21-bit SPI encoder: driver, threaded read path, atomic SPI arbiter guard, chip register access and CLI. Also velocity/acceleration from the encoder PLL, and the split of axis position invert from FFB torque invert
 - [@TelksBr](https://github.com/TelksBr) — [ODrive-Wheel-Forge](https://github.com/TelksBr/ODrive-Wheel-Forge): USB HID PID compatibility fix suite and thermal telemetry
 - [@simachines](https://github.com/simachines) — autogen tooling backup

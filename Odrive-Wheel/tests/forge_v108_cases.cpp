@@ -47,6 +47,8 @@ int main() {
             effect.conditions[0].positiveSaturation=32767;
             effect.conditions[0].negativeSaturation=32767;
             if(filtered) calc->setFilters(&effect);
+            axis.axisInverted_=false;
+            axis.ffbInverted_=false;
             int full=0;
             for(int i=0;i<1000;i++) full=calc->calcComponentForce(&effect,0,axes,0);
             assert(full<0);
@@ -59,11 +61,38 @@ int main() {
             for(int flags=0;flags<4;flags++) {
                 axis.axisInverted_=(flags&1)!=0;
                 axis.ffbInverted_=(flags&2)!=0;
+                for(int i=0;i<1000;i++) calc->calcComponentForce(&effect,0,axes,0); // settle filters
                 axis.setEffectTorque(calc->calcComponentForce(&effect,0,axes,0));
+                // A mirrored axis preserves a symmetric response. FFB inversion
+                // still flips the resulting torque.
                 near(axis.getMetrics()->torque,(flags&2)?-full:full);
             }
         }
     }
+    // Off-centre, asymmetric spring: the centre follows the position the game
+    // sees, and the force points towards it before explicit FFB inversion.
+    for(int flags=0;flags<4;flags++) {
+        axis.axisInverted_=(flags&1)!=0;
+        axis.ffbInverted_=(flags&2)!=0;
+        const int sign=axis.axisInverted_?-1:1;
+        FFB_Effect spring;
+        spring.type=FFB_EFFECT_SPRING;
+        spring.axisMagnitudes[0]=1;
+        spring.conditions[0].cpOffset=5000;
+        spring.conditions[0].positiveCoefficient=32767;
+        spring.conditions[0].negativeCoefficient=8000;
+        spring.conditions[0].positiveSaturation=32767;
+        spring.conditions[0].negativeSaturation=32767;
+        for (int game : {-20000,0,5000,10000,25000}) {
+            axis.getMetrics()->pos_scaled_16b=sign*game;
+            axis.setEffectTorque(calc->calcComponentForce(&spring,0,axes,0));
+            const int gameTorque=sign*((flags&2)?-1:1)*axis.getMetrics()->torque;
+            if(game<5000) assert(gameTorque>0);
+            else if(game>5000) assert(gameTorque<0);
+            else assert(gameTorque==0);
+        }
+    }
+    axis.getMetrics()->pos_scaled_16b=1000;
     axis.axisInverted_=false;
     axis.ffbInverted_=false;
     // Noncondition gain is not accidentally applied twice.
@@ -244,6 +273,27 @@ int main() {
     for(int i=0;i<1000;i++) { testTick++; calc->calculateEffects(axes); }
     near(axis.getMetrics()->torque,-1000); // EQ DC normalization retained.
     assert(axis.oscGuard_.cfg.strength==0); // No automatic anti-oscillation change.
+    // Suspend while off-center with both a local spring and an endstop.
+    ODriveLocalAxis suspended;
+    suspended.idleSpring_=100;
+    testPos=460.0f/360.0f;
+    testVel=0;
+    suspended.update();
+    suspended.calculateAxisEffects(false);
+    suspended.setEffectTorque(0);
+    suspended.update();
+    assert(testTorque<0.0f);
+    ODriveLocalAxis::usbFailsafeActive_.store(true);
+    suspended.update(); // A pending torque must be suppressed immediately.
+    assert(testTorque==0.0f);
+    suspended.calculateAxisEffects(false);
+    suspended.setEffectTorque(0);
+    assert(suspended.getMetrics()->torque==0);
+    ODriveLocalAxis::usbFailsafeActive_.store(false);
+    suspended.calculateAxisEffects(false);
+    suspended.setEffectTorque(0);
+    suspended.update();
+    assert(testTorque<0.0f);
     std::cout << "PASS: conditional gains, Pause/Continue, delays, states, Reset, "
                  "HAL wrap, frequency changes, first acceleration, existing inversions, endstop and EQ\n";
 }

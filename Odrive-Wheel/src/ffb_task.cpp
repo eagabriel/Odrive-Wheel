@@ -10,6 +10,7 @@
 #include <vector>
 #include <cmath>
 #include <cstring>
+#include <atomic>
 
 #include "HidFFB.h"
 #include "EffectsCalculator.h"
@@ -59,6 +60,7 @@ static volatile int32_t  s_diag_last_torque_int32 = 0;
 //     Usuario pode subir via axis.maxtorque=N depois de validar termicamente.
 class ODriveLocalAxis : public Axis {
 public:
+    static inline std::atomic<bool> usbFailsafeActive_{false};
     // ----------- Params ajustáveis via CDC (axis.*) -------------------------
     // Volante (escalonamento básico)
     float rangeDegrees_  = 900.0f;    // steering lock-to-lock
@@ -140,6 +142,7 @@ public:
         // Replica Axis::calculateAxisEffects do OpenFFBoard. Soma efeitos
         // sempre-ativos do volante (independentes do FFB do jogo).
         axisEffectTorque_ = 0;
+        if (usbFailsafeActive_.load(std::memory_order_relaxed)) return;
 
         // 1. Idle spring — só quando FFB do jogo está OFF
         if (!ffb_on && idleSpring_ != 0) {
@@ -314,6 +317,11 @@ public:
         // Desligada (strength 0) devolve {0, 1}: torque idêntico ao de antes.
         // O torque dela é passivo (sempre contra a velocidade) e limitado pelo
         // maxtorque; o corte atua só na parcela do jogo.
+        if (usbFailsafeActive_.load(std::memory_order_relaxed)) {
+            reset_ffb_state();
+            odrive_bridge_set_input_torque(0.0f);
+            return;
+        }
         const OscillationGuard::Output og = oscGuard_.tick(
             metrics_.posDegrees, metrics_.speed, lastAppliedNm_, maxTorque_Nm_, dt);
         float out = pending_torque_ - lastGameNm_ * (1.0f - og.gameScale) + og.torqueNm;
@@ -335,6 +343,8 @@ public:
     int32_t getScaledAxisPos() const {
         return axisInverted_ ? -metrics_.pos_scaled_16b : metrics_.pos_scaled_16b;
     }
+
+    float getAxisPolarity() const override { return axisInverted_ ? -1.0f : 1.0f; }
 
     // zeroOffset_ é public pra ffb_load/save_flash conseguir persistir.
     // Mesma convenção dos outros axis params com persistência (axisInertia_,
@@ -367,6 +377,8 @@ public:
     void reset_ffb_state() {
         pending_torque_ = 0.0f;
         lastGameNm_ = 0.0f;
+        lastAppliedNm_ = 0.0f;
+        lastTorque_ = 0;
         oscGuard_.reset();
     }
 };
@@ -405,7 +417,10 @@ static void ffb_thread(void *arg) {
     const uint32_t period_ms = 1; // 1 kHz
     uint32_t tick = osKernelSysTick();
     while (true) {
-        s_axis_raw->update();
+        {
+            EffectsStateGuard lock(*s_effects_calc);
+            s_axis_raw->update();
+        }
         s_effects_calc->calculateEffects(s_axes_vec);
 
         // Sample bus currents/voltage at 1kHz, track extremes.
@@ -658,7 +673,7 @@ extern "C" void ffb_task_init(void) {
     ffb_load_axis_params_internal();
     {
         uint16_t mg;
-        if (Flash_Read(0x04F0, &mg, false) && mg != 0xFFFF && mg <= 255) {
+        if (Flash_Read(ADR_FFB_MASTER_GAIN, &mg, false) && mg != 0xFFFF && mg <= 255) {
             s_effects_calc->setGain((uint8_t)mg);
         }
     }
@@ -793,13 +808,22 @@ extern "C" int ffb_is_active(void) {
     return (s_hidffb && s_hidffb->getFfbActive()) ? 1 : 0;
 }
 
-// Chamado pelo glue TinyUSB quando USB desconecta (tud_umount_cb).
-// Force failsafe: stop_FFB para HidFFB.ffb_active=false, zera pending_torque,
-// e escreve input_torque=0 imediato pra motor não manter torque com USB fora.
+extern "C" void ffb_on_usb_mount(void) {
+    ODriveLocalAxis::usbFailsafeActive_.store(false, std::memory_order_relaxed);
+}
+
+// Stop both game FFB and local effects while USB is suspended or disconnected.
 extern "C" void ffb_on_usb_unmount(void) {
-    if (s_hidffb)   s_hidffb->stop_FFB();
-    if (s_axis_raw) s_axis_raw->reset_ffb_state();
-    odrive_bridge_set_input_torque(0.0f);
+    if (s_effects_calc) {
+        EffectsStateGuard lock(*s_effects_calc);
+        ODriveLocalAxis::usbFailsafeActive_.store(true, std::memory_order_relaxed);
+        if (s_hidffb) s_hidffb->stop_FFB();
+        if (s_axis_raw) s_axis_raw->reset_ffb_state();
+        odrive_bridge_set_input_torque(0.0f);
+    } else {
+        ODriveLocalAxis::usbFailsafeActive_.store(true, std::memory_order_relaxed);
+        odrive_bridge_set_input_torque(0.0f);
+    }
 }
 
 // Fase 6 — introspeccao pra validacao em jogo via CDC (sys.fxtest?;)
@@ -1063,8 +1087,8 @@ extern "C" int ffb_save_flash(void) {
     s_effects_calc->saveFlash();   // gains spring/damper/friction/inertia + filtros
 
     // Master gain (global_gain) — não está no saveFlash do EffectsCalculator.
-    // Endereço 0x04F0 (slot livre da VirtAddVarTab).
-    if (!Flash_Write(0x04F0, (uint16_t)s_effects_calc->getGlobalGain())) s_last_save_errors++;
+    // Keep the existing address and register it for EEPROM page transfers.
+    if (!Flash_Write(ADR_FFB_MASTER_GAIN, (uint16_t)s_effects_calc->getGlobalGain())) s_last_save_errors++;
     s_last_save_writes++;
 
     // Phase 4.x — divisor VBUS (hw config, não axis-specific).

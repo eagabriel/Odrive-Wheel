@@ -340,6 +340,8 @@ int32_t EffectsCalculator::calcComponentForce(FFB_Effect *effect, int32_t forceV
 	metric_t *metrics = axes[axis]->getMetrics();
 
 	float angle_ratio = effect->axisMagnitudes[axis];
+	// Condições usam pos/speed/accel na mesma polaridade que o jogo recebe.
+	const float polarity = axes[axis]->getAxisPolarity();
 
 	switch (effect->type)
 	{
@@ -368,7 +370,7 @@ int32_t EffectsCalculator::calcComponentForce(FFB_Effect *effect, int32_t forceV
 
 	case FFB_EFFECT_SPRING:
 	{
-		float pos = metrics->pos_scaled_16b;
+		float pos = metrics->pos_scaled_16b * polarity;
 		result_torque -= calcConditionEffectForce(effect, pos, gain.spring, con_idx, scaler.spring, angle_ratio);
 		break;
 	}
@@ -388,7 +390,7 @@ int32_t EffectsCalculator::calcComponentForce(FFB_Effect *effect, int32_t forceV
 	 */
 	case FFB_EFFECT_FRICTION: // TODO sometimes unstable.
 	{
-		float speed = metrics->speed * INTERNAL_SCALER_FRICTION;
+		float speed = metrics->speed * polarity * INTERNAL_SCALER_FRICTION;
 
 		int16_t offset = effect->conditions[con_idx].cpOffset;
 		int16_t deadBand = effect->conditions[con_idx].deadBand;
@@ -435,7 +437,7 @@ int32_t EffectsCalculator::calcComponentForce(FFB_Effect *effect, int32_t forceV
 	case FFB_EFFECT_DAMPER:
 	{
 
-		float speed = metrics->speed * INTERNAL_SCALER_DAMPER;
+		float speed = metrics->speed * polarity * INTERNAL_SCALER_DAMPER;
 		// Bug 4: guarda nullptr no biquad
 		int32_t force_raw = calcConditionEffectForce(effect, speed, gain.damper, con_idx, scaler.damper, angle_ratio);
 		if (effect->filter[axis] != nullptr) {
@@ -449,7 +451,7 @@ int32_t EffectsCalculator::calcComponentForce(FFB_Effect *effect, int32_t forceV
 
 	case FFB_EFFECT_INERTIA:
 	{
-		float accel = metrics->accel * INTERNAL_SCALER_INERTIA;
+		float accel = metrics->accel * polarity * INTERNAL_SCALER_INERTIA;
 		// Bug 4: guarda nullptr no biquad
 		int32_t force_raw = calcConditionEffectForce(effect, accel, gain.inertia, con_idx, scaler.inertia, angle_ratio);
 		if (effect->filter[axis] != nullptr) {
@@ -469,6 +471,9 @@ int32_t EffectsCalculator::calcComponentForce(FFB_Effect *effect, int32_t forceV
 	// Conditions must receive it too, after their filters, exactly once.
 	if (effect->type >= FFB_EFFECT_SPRING && effect->type <= FFB_EFFECT_FRICTION) {
 		result_torque = (int32_t)((int64_t)result_torque * effect->gain / 255);
+		// Convert back to native torque before mixing with the other effects.
+		// setEffectTorque still applies the user's FFB inversion to the mix.
+		if (polarity < 0.0f) result_torque = -result_torque;
 	}
 	return (result_torque * global_gain) / 255; // Apply global gain
 }

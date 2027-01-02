@@ -30,4 +30,5 @@ const uint16_t VirtAddVarTab[NB_OF_VAR] = {
     // Proteção anti-oscilação (volante solto)
     ADR_AXIS1_OSC_GUARD, ADR_AXIS1_OSC_RANGE, ADR_AXIS1_OSC_MAX_NM,
     ADR_AXIS1_OSC_CUT, ADR_AXIS1_OSC_J_E5,
+    ADR_FFB_MASTER_GAIN,
 };
